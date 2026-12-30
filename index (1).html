@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#176b4b">
+<title>رفيق القرآن — تسميع صفحة بصفحة</title>
+<style>
+:root{
+  --bg:#f4f7f2;
+  --surface:#ffffff;
+  --ink:#18332a;
+  --muted:#5c7368;
+  --brand:#176b4b;
+  --brand-soft:#e7f1ea;
+  --border:#dce8df;
+  --ok-bg:#e8f7ed;
+  --ok-fg:#16834b;
+  --err-bg:#ffebee;
+  --err-fg:#c62828;
+  --gold:#e5b84b;
+  font-family:system-ui,"Noto Naskh Arabic",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;padding:18px;max-width:920px;margin-inline:auto;background:var(--bg);color:var(--ink)}
+header{text-align:center;padding:14px 8px}
+h1{margin:0;color:var(--brand);font-size:1.95rem}
+header p{margin:6px 0 0;color:var(--muted)}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:16px;margin:12px 0;box-shadow:0 4px 18px #173b2510}
+.controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+label{display:flex;gap:6px;align-items:center;color:var(--muted);font-weight:600}
+select,button,input[type="number"]{font:inherit;border-radius:11px;padding:10px 13px;border:1px solid #cbdacf;background:#fff;color:var(--ink)}
+input[type="number"]{width:92px}
+button{background:var(--brand);color:#fff;border:0;cursor:pointer;font-weight:600}
+button.secondary{background:var(--brand-soft);color:var(--brand)}
+button:disabled{opacity:.5;cursor:not-allowed}
+.page-meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:.95rem;color:var(--muted);margin-bottom:10px}
+#verses{font-size:1.45rem;line-height:2.35;text-align:justify;min-height:180px;padding:10px 8px}
+.ayah-num{color:var(--brand);font-weight:700;margin:0 4px;font-size:1.15rem}
+.word{padding:2px 4px;border-radius:6px;display:inline}
+.correct{color:var(--ok-fg);background:var(--ok-bg)}
+.wrong{color:var(--err-fg);background:var(--err-bg)}
+.current{outline:2px solid var(--gold);border-radius:6px}
+.summary{display:none;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center;background:#f7fbf8;border:1px solid var(--border);border-radius:14px;padding:12px;margin-top:12px}
+.summary.show{display:flex}
+.badge{background:#fff;border:1px solid var(--border);border-radius:999px;padding:5px 12px;font-size:.92rem;font-weight:600}
+.status{font-weight:700;margin-top:10px;min-height:1.5em}
+.interim{margin-top:6px;color:#356854;font-size:.95rem;min-height:1.3em}
+.small{font-size:.9rem;color:var(--muted);margin-top:10px}
+footer{text-align:center;color:#6d7d73;font-size:.85rem;padding:10px}
+@media(max-width:560px){body{padding:10px}.controls>*{flex:1 1 44%}#verses{font-size:1.25rem}}
+</style>
+</head>
+<body>
+<header>
+  <h1>رفيق القرآن</h1>
+  <p>تسميع صفحة بصفحة (1–604) مع انتقال تلقائي للصفحة التالية</p>
+</header>
+
+<section class="panel">
+  <div class="controls">
+    <label>الصفحة <select id="pageSelect"></select></label>
+    <label>انتقال سريع <input id="pageInput" type="number" min="1" max="604" value="1"></label>
+    <button id="loadPage" type="button">عرض الصفحة</button>
+    <button id="prevPage" class="secondary" type="button">الصفحة السابقة</button>
+    <button id="nextPage" class="secondary" type="button">الصفحة التالية</button>
+  </div>
+  <div class="controls" style="margin-top:10px">
+    <label>
+      <input id="autoAdvance" type="checkbox" checked>
+      انتقال تلقائي للصفحة التالية عند الانتهاء
+    </label>
+    <label>
+      <input id="autoListenNext" type="checkbox" checked>
+      بدء التسميع تلقائياً في الصفحة الجديدة
+    </label>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="page-meta">
+    <span id="pageTitle">الصفحة 1</span>
+    <span id="progressText">الكلمات: 0 / 0</span>
+  </div>
+
+  <div class="controls" style="justify-content:center;margin-bottom:12px">
+    <button id="readingMode" type="button">القراءة (إظهار الصفحة)</button>
+    <button id="recitingMode" class="secondary" type="button">التسميع (إخفاء الصفحة)</button>
+  </div>
+
+  <div id="verses">جارٍ تحميل الصفحة...</div>
+
+  <div class="controls" style="justify-content:center;margin-top:14px">
+    <button id="listen" type="button">🎙 ابدأ تسميع الصفحة</button>
+    <button id="finishPage" class="secondary" type="button">إنهاء الصفحة والانتقال</button>
+    <button id="end" class="secondary" type="button" disabled>إيقاف الاستماع</button>
+    <button id="reset" class="secondary" type="button">إعادة الصفحة</button>
+  </div>
+
+  <div id="status" class="status" aria-live="polite">اضغط «ابدأ تسميع الصفحة» واقرأ الصفحة كاملة.</div>
+  <div id="interim" class="interim" aria-live="polite"></div>
+
+  <div id="summary" class="summary" aria-live="polite">
+    <span id="sumMatched" class="badge">مطابق: 0</span>
+    <span id="sumWrong" class="badge">مختلف: 0</span>
+    <span id="sumAccuracy" class="badge">الدقة: 0%</span>
+    <button id="reviewBtn" class="secondary" type="button">مراجعة الصفحة</button>
+  </div>
+
+  <p class="small">ملاحظة: المطابقة تقريبية بالاعتماد على Web Speech API في Chrome، وتحتاج إلى إنترنت لتحميل صفحات المصحف والتعرف الصوتي.</p>
+</section>
+
+<footer>محفوظ تلقائياً في المتصفح (آخر صفحة وصلت إليها).</footer>
+
+<script>
+const TOTAL_PAGES = 604;
+const STORAGE_KEY = "rafiq_quran_last_page_v1";
+const $ = id => document.getElementById(id);
+
+let currentPage = Number(localStorage.getItem(STORAGE_KEY)) || 1;
+currentPage = Math.min(Math.max(1, currentPage), TOTAL_PAGES);
+
+let pageTokens = [];      // [{type:'word'|'num', text, clean, ayah}]
+let wordIndices = [];     // indices in pageTokens that are words
+let recognizedCount = 0;  // how many words matched/attempted in order
+let matchedCount = 0;
+let wrongCount = 0;
+let recognition = null;
+let running = false;
+let mode = "reading";
+let lastFinalIndex = 0;
+let restartAttempts = 0;
+let advanceTimer = null;
+
+// Inject dynamic PWA manifest for better installability over HTTPS
+(function setupManifest(){
+  const manifest = {
+    name: "رفيق القرآن",
+    short_name: "رفيق القرآن",
+    start_url: "./",
+    scope: "./",
+    display: "standalone",
+    background_color: "#f4f7f2",
+    theme_color: "#176b4b",
+    lang: "ar",
+    dir: "rtl",
+    icons: []
+  };
+  const blob = new Blob([JSON.stringify(manifest)], {type: "application/manifest+json"});
+  const link = document.createElement("link");
+  link.rel = "manifest";
+  link.href = URL.createObjectURL(blob);
+  document.head.appendChild(link);
+})();
+
+for(let p=1; p<=TOTAL_PAGES; p++){
+  const opt = document.createElement("option");
+  opt.value = String(p);
+  opt.textContent = `صفحة ${p}`;
+  $("pageSelect").appendChild(opt);
+}
+
+function cleanWord(t){
+  return (t || "")
+    .normalize("NFKD")
+    .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g,"")
+    .replace(/[إأآٱا]/g,"ا")
+    .replace(/ى/g,"ي")
+    .replace(/ة/g,"ه")
+    .replace(/[ؤئ]/g,"ء")
+    .replace(/[^\u0621-\u064A]/g,"");
+}
+
+function syncPageControls(){
+  $("pageSelect").value = String(currentPage);
+  $("pageInput").value = String(currentPage);
+  $("prevPage").disabled = currentPage <= 1;
+  $("nextPage").disabled = currentPage >= TOTAL_PAGES;
+  localStorage.setItem(STORAGE_KEY, String(currentPage));
+}
+
+function hideSummary(){
+  $("summary").classList.remove("show");
+}
+
+function showSummary(){
+  const totalWords = wordIndices.length;
+  if(!totalWords) return;
+  const acc = Math.round((matchedCount / totalWords) * 100);
+  $("sumMatched").textContent = `مطابق: ${matchedCount}`;
+  $("sumWrong").textContent = `مختلف: ${wrongCount}`;
+  $("sumAccuracy").textContent = `الدقة: ${acc}%`;
+  $("summary").classList.add("show");
+}
+
+function updateProgress(){
+  $("progressText").textContent = `الكلمات: ${recognizedCount} / ${wordIndices.length}`;
+}
+
+async function loadPage(pageNum, autoStartListening = false){
+  clearTimeout(advanceTimer);
+  stopRecognition(false);
+  hideSummary();
+  currentPage = Math.min(Math.max(1, Number(pageNum) || 1), TOTAL_PAGES);
+  syncPageControls();
+  $("pageTitle").textContent = `الصفحة ${currentPage} من ${TOTAL_PAGES}`;
+  $("verses").textContent = "جارٍ تحميل الصفحة...";
+  $("status").textContent = "جارٍ جلب آيات الصفحة...";
+  $("interim").textContent = "";
+
+  try{
+    const res = await fetch(`https://api.alquran.cloud/v1/page/${currentPage}/quran-uthmani`);
+    const data = await res.json();
+    if(data.code !== 200 || !data.data?.ayahs) throw new Error("API error");
+
+    pageTokens = [];
+    wordIndices = [];
+    recognizedCount = 0;
+    matchedCount = 0;
+    wrongCount = 0;
+
+    const surahsInPage = new Set();
+    for(const ayah of data.data.ayahs){
+      if(ayah.surah?.name) surahsInPage.add(ayah.surah.name);
+      const words = ayah.text.trim().split(/\s+/).filter(Boolean);
+      for(const w of words){
+        const idx = pageTokens.length;
+        pageTokens.push({
+          type: "word",
+          text: w,
+          clean: cleanWord(w),
+          ayah: ayah.numberInSurah,
+          state: "idle"
+        });
+        wordIndices.push(idx);
+      }
+      pageTokens.push({
+        type: "num",
+        text: `﴿${ayah.numberInSurah}﴾`,
+        ayah: ayah.numberInSurah
+      });
+    }
+
+    const surahLabel = [...surahsInPage].slice(0, 2).join(" — ");
+    $("pageTitle").textContent = `الصفحة ${currentPage} (${surahLabel})`;
+    updateProgress();
+    renderPage();
+    $("status").textContent = "تم تحميل الصفحة. يمكنك القراءة أو بدء التسميع.";
+
+    if(autoStartListening){
+      startListening();
+    }
+  }catch(_){
+    $("verses").textContent = "تعذر تحميل الصفحة. تحقق من الاتصال بالإنترنت.";
+    $("status").textContent = "فشل تحميل الصفحة.";
+  }
+}
+
+function renderPage(){
+  const container = $("verses");
+  container.innerHTML = "";
+  if(mode === "reciting"){
+    container.textContent = `وضع التسميع مفعّل — الصفحة ${currentPage} مخفية. اقرأ بصوت واضح.`;
+    return;
+  }
+
+  const nextWordTokenIdx = wordIndices[recognizedCount];
+  pageTokens.forEach((tok, idx) => {
+    if(tok.type === "num"){
+      const span = document.createElement("span");
+      span.className = "ayah-num";
+      span.textContent = tok.text + " ";
+      container.appendChild(span);
+      return;
+    }
+    const span = document.createElement("span");
+    span.className = "word";
+    if(tok.state === "correct") span.classList.add("correct");
+    if(tok.state === "wrong") span.classList.add("wrong");
+    if(running && idx === nextWordTokenIdx) span.classList.add("current");
+    span.textContent = tok.text + " ";
+    container.appendChild(span);
+  });
+}
+
+function setMode(next){
+  mode = next;
+  $("readingMode").className = next === "reading" ? "" : "secondary";
+  $("recitingMode").className = next === "reciting" ? "" : "secondary";
+  renderPage();
+}
+
+function completeCurrentPage(reasonText){
+  stopRecognition(false);
+  showSummary();
+  const shouldAdvance = $("autoAdvance").checked && currentPage < TOTAL_PAGES;
+  if(shouldAdvance){
+    const autoListen = $("autoListenNext").checked;
+    $("status").textContent = `${reasonText} سيتم الانتقال إلى الصفحة ${currentPage + 1} خلال ثانيتين...`;
+    advanceTimer = setTimeout(() => {
+      loadPage(currentPage + 1, autoListen);
+    }, 2000);
+  }else if(currentPage >= TOTAL_PAGES){
+    $("status").textContent = "ما شاء الله! أتممت الصفحة 604 (آخر صفحة في المصحف).";
+  }else{
+    $("status").textContent = reasonText;
+  }
+}
+
+async function ensureMicPermission(){
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return true;
+  try{
+    const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+    stream.getTracks().forEach(t => t.stop());
+    return true;
+  }catch(err){
+    $("status").textContent = `تعذر الوصول للميكروفون (${err.name}). اسمح بالصلاحية في Chrome.`;
+    return false;
+  }
+}
+
+async function startListening(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR){
+    $("status").textContent = "المتصفح لا يدعم التعرف الصوتي. استخدم Google Chrome.";
+    return;
+  }
+  if(!wordIndices.length) return;
+
+  const ok = await ensureMicPermission();
+  if(!ok) return;
+
+  stopRecognition(false);
+  hideSummary();
+
+  recognition = new SR();
+  recognition.lang = "ar-SA";
+  recognition.continuous = true;
+  recognition.interimResults = true;
+  recognition.maxAlternatives = 1;
+
+  lastFinalIndex = 0;
+  restartAttempts = 0;
+  running = true;
+  $("listen").disabled = true;
+  $("end").disabled = false;
+  renderPage();
+
+  recognition.onstart = () => {
+    $("status").textContent = `جاري الاستماع للصفحة ${currentPage}...`;
+  };
+
+  recognition.onresult = (event) => {
+    let interim = "";
+    for(let i = event.resultIndex; i < event.results.length; i++){
+      const res = event.results[i];
+      const transcript = (res[0]?.transcript || "").trim();
+      if(res.isFinal && i >= lastFinalIndex){
+        lastFinalIndex = i + 1;
+        if(!transcript) continue;
+        const spokenWords = transcript.split(/\s+/).filter(Boolean);
+        for(const sw of spokenWords){
+          if(recognizedCount >= wordIndices.length) break;
+          const tokIdx = wordIndices[recognizedCount];
+          const tok = pageTokens[tokIdx];
+          const cleanedSpoken = cleanWord(sw);
+          if(cleanedSpoken && tok.clean && cleanedSpoken === tok.clean){
+            tok.state = "correct";
+            matchedCount++;
+          }else{
+            tok.state = "wrong";
+            wrongCount++;
+          }
+          recognizedCount++;
+        }
+        updateProgress();
+        renderPage();
+        $("status").textContent = `الصفحة ${currentPage}: تم تسميع ${recognizedCount}/${wordIndices.length} كلمة (مطابق: ${matchedCount}).`;
+
+        if(recognizedCount >= wordIndices.length){
+          completeCurrentPage(`اكتملت الصفحة ${currentPage}.`);
+          return;
+        }
+      }else if(!res.isFinal){
+        interim += transcript + " ";
+      }
+    }
+    $("interim").textContent = interim.trim() ? ("يُسمع الآن: " + interim.trim()) : "";
+  };
+
+  recognition.onerror = (e) => {
+    const msgs = {
+      "not-allowed": "تم رفض إذن الميكروفون من المتصفح.",
+      "no-speech": "لم يُلتقط صوت. قرّب الميكروفون وحاول مرة أخرى.",
+      "audio-capture": "لا يوجد ميكروفون متاح.",
+      "network": "مشكلة في خدمة التعرف الصوتي (تحتاج إنترنت)."
+    };
+    stopRecognition(true, msgs[e.error] || ("خطأ في التعرف الصوتي: " + e.error));
+    showSummary();
+  };
+
+  recognition.onend = () => {
+    if(running && restartAttempts < 5){
+      restartAttempts++;
+      setTimeout(() => {
+        if(!running || !recognition) return;
+        try{ recognition.start(); }catch(_){
+          stopRecognition(true, "توقف الاستماع. اضغط «ابدأ تسميع الصفحة» للمتابعة.");
+          showSummary();
+        }
+      }, 250);
+    }else if(running){
+      stopRecognition(true, "توقف الاستماع تلقائياً. اضغط «ابدأ تسميع الصفحة» للمتابعة.");
+      showSummary();
+    }
+  };
+
+  try{ recognition.start(); }catch(_){
+    stopRecognition(true, "تعذر بدء الاستماع.");
+  }
+}
+
+function stopRecognition(updateUi = true, msg = ""){
+  running = false;
+  if(recognition){
+    recognition.onstart = null;
+    recognition.onresult = null;
+    recognition.onerror = null;
+    recognition.onend = null;
+    try{ recognition.abort(); }catch(_){}
+    recognition = null;
+  }
+  $("listen").disabled = false;
+  $("end").disabled = true;
+  $("interim").textContent = "";
+  renderPage();
+  if(updateUi && msg) $("status").textContent = msg;
+}
+
+$("loadPage").onclick = () => loadPage($("pageInput").value);
+$("pageSelect").onchange = () => loadPage($("pageSelect").value);
+$("prevPage").onclick = () => loadPage(currentPage - 1);
+$("nextPage").onclick = () => loadPage(currentPage + 1);
+$("readingMode").onclick = () => setMode("reading");
+$("recitingMode").onclick = () => setMode("reciting");
+$("reviewBtn").onclick = () => setMode("reading");
+$("listen").onclick = startListening;
+$("end").onclick = () => {
+  stopRecognition(true, "تم إيقاف الاستماع. يمكنك استكمال الصفحة أو الانتقال يدوياً.");
+  showSummary();
+};
+$("finishPage").onclick = () => {
+  completeCurrentPage(`تم إنهاء الصفحة ${currentPage} يدوياً.`);
+};
+$("reset").onclick = () => {
+  clearTimeout(advanceTimer);
+  stopRecognition(false);
+  hideSummary();
+  recognizedCount = 0;
+  matchedCount = 0;
+  wrongCount = 0;
+  for(const tok of pageTokens){
+    if(tok.type === "word") tok.state = "idle";
+  }
+  updateProgress();
+  renderPage();
+  $("status").textContent = `تمت إعادة ضبط الصفحة ${currentPage}.`;
+};
+
+loadPage(currentPage);
+</script>
+</body>
+</html>
